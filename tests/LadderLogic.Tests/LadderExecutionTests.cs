@@ -286,4 +286,55 @@ public sealed class LadderExecutionTests
         Assert.True(ctx.GetBool("BatchDone"));
         Assert.True(ctx.GetBool("OverTemp"));
     }
+
+    [Fact]
+    public void CtdCounter_LoadsPresetViaLdPinAndCountsDownToZero()
+    {
+        var program = new LadderProgram
+        {
+            Rungs =
+            [
+                new LadderRung
+                {
+                    Nodes =
+                    [
+                        new LadderContactNode { ContactType = ContactType.NO, TagName = "DownPulse" },
+                        new LadderFunctionBlockNode
+                        {
+                            BlockType = FunctionBlockType.CTD,
+                            InstanceName = "C_Down",
+                            Pins =
+                            [
+                                new LadderPin { Name = "PV", LiteralValue = 2 },
+                                new LadderPin { Name = "LD", TagName = "Load" },
+                                new LadderPin { Name = "CV", TagName = "Remaining" }
+                            ]
+                        },
+                        new LadderCoilNode { CoilType = CoilType.Normal, TagName = "Empty" }
+                    ]
+                }
+            ]
+        };
+
+        var engine = new LadderExecutionEngine();
+        var ctx = new LadderExecutionContext();
+
+        // Load PV=2 via LD pin
+        ctx.SetValue("Load", true);
+        engine.ExecuteScanCycle(program, ctx);
+        Assert.Equal(2.0, ctx.GetDouble("Remaining"));
+        Assert.False(ctx.GetBool("Empty"));
+
+        ctx.SetValue("Load", false);
+        for (int i = 0; i < 2; i++)
+        {
+            ctx.SetValue("DownPulse", true);
+            engine.ExecuteScanCycle(program, ctx);
+            ctx.SetValue("DownPulse", false);
+            engine.ExecuteScanCycle(program, ctx);
+        }
+
+        Assert.Equal(0.0, ctx.GetDouble("Remaining"));
+        Assert.True(ctx.GetBool("Empty"));
+    }
 }

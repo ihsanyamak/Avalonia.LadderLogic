@@ -73,6 +73,14 @@ dotnet test --configuration Release
 dotnet run --project samples/LadderLogic.Sandbox
 ```
 
+## Scope Note
+
+`LadderDiagramControl` is a lightweight live-monitoring diagram viewer (rendering power flow, timers, and counters dynamically) rather than a full drag-and-drop IDE editor. `CTU` uses the standard `R` (Reset) pin and `CTD` uses the standard IEC 61131-3 `LD` (Load) pin.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Author
+
+Developed by [İhsan Yamak](https://github.com/ihsanyamak).

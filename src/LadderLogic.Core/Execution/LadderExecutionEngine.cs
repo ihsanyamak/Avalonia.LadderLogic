@@ -328,12 +328,15 @@ public sealed class LadderExecutionEngine
     {
         string key = string.IsNullOrWhiteSpace(fb.InstanceName) ? fb.Id : fb.InstanceName;
         int pv = (int)Math.Round(ResolvePinDouble(fb, "PV", ctx));
-        bool reset = ResolvePinBool(fb, "R", ctx);
+        // IEC 61131-3: CTU uses R (Reset to 0); CTD uses LD (Load PV), with fallback to R if configured
+        bool resetOrLoad = isUp
+            ? ResolvePinBool(fb, "R", ctx)
+            : (fb.GetPin("LD") is not null ? ResolvePinBool(fb, "LD", ctx) : ResolvePinBool(fb, "R", ctx));
 
         ctx.CounterStates.TryGetValue(key, out int cv);
         ctx.CounterEdgeStates.TryGetValue(key, out bool prevIn);
 
-        if (reset)
+        if (resetOrLoad)
         {
             cv = isUp ? 0 : pv;
         }

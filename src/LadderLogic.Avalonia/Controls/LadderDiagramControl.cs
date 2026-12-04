@@ -49,8 +49,13 @@ public sealed class LadderDiagramControl : Control
         double rightRailX = Math.Max(640, Bounds.Width - 28);
         double y = 32;
 
+        // Precompute total height dynamically based on branch depth per rung
+        double totalHeight = 24;
+        foreach (var rung in program.Rungs)
+            totalHeight += MeasureRungHeight(rung);
+        totalHeight = Math.Max(Bounds.Height - 24, totalHeight);
+
         // Vertical power rails
-        double totalHeight = Math.Max(Bounds.Height - 24, program.Rungs.Count * 130 + 20);
         context.DrawLine(RailPen, new Point(leftRailX, 16), new Point(leftRailX, totalHeight));
         context.DrawLine(WireInactivePen, new Point(rightRailX, 16), new Point(rightRailX, totalHeight));
 
@@ -66,11 +71,10 @@ public sealed class LadderDiagramControl : Control
             {
                 if (node is LadderCoilNode coil)
                 {
-                    // Connect wire to right-aligned coil
-                    double coilX = rightRailX - 110;
+                    double coilX = Math.Max(x + 24, rightRailX - 110);
                     context.DrawLine(WirePen(coil.HasPowerIn), new Point(x, rungY), new Point(coilX, rungY));
                     DrawCoil(context, coil, coilX, rungY);
-                    context.DrawLine(WirePen(coil.HasPowerOut), new Point(coilX + 80, rungY), new Point(rightRailX, rungY));
+                    context.DrawLine(WirePen(coil.HasPowerOut), new Point(coilX + 80, rungY), new Point(Math.Max(rightRailX, coilX + 96), rungY));
                     x = rightRailX;
                     lastPower = coil.HasPowerOut;
                 }
@@ -85,8 +89,41 @@ public sealed class LadderDiagramControl : Control
             if (x < rightRailX)
                 context.DrawLine(WirePen(lastPower), new Point(x, rungY), new Point(rightRailX, rungY));
 
-            y += 126;
+            y += MeasureRungHeight(rung);
         }
+    }
+
+    private static double MeasureNodeWidth(LadderNode node) => node switch
+    {
+        LadderContactNode => 110,
+        LadderFunctionBlockNode => 144,
+        LadderParallelBranchNode p => MeasureParallelWidth(p),
+        LadderCoilNode => 80,
+        _ => 40
+    };
+
+    private static double MeasureParallelWidth(LadderParallelBranchNode parallel)
+    {
+        double maxBranchWidth = 110;
+        foreach (var branch in parallel.Branches)
+        {
+            double w = 0;
+            foreach (var n in branch.Nodes)
+                w += MeasureNodeWidth(n);
+            if (w > maxBranchWidth) maxBranchWidth = w;
+        }
+        return maxBranchWidth + 32;
+    }
+
+    private static double MeasureRungHeight(LadderRung rung)
+    {
+        int maxBranches = 1;
+        foreach (var node in rung.Nodes)
+        {
+            if (node is LadderParallelBranchNode p && p.Branches.Count > maxBranches)
+                maxBranches = p.Branches.Count;
+        }
+        return 82 + (maxBranches * 48);
     }
 
     private double DrawNode(DrawingContext ctx, LadderNode node, double x, double y)
@@ -128,8 +165,8 @@ public sealed class LadderDiagramControl : Control
 
     private double DrawParallel(DrawingContext ctx, LadderParallelBranchNode parallel, double x, double y)
     {
-        const double branchWidth = 140;
-        const double rowHeight = 46;
+        double branchWidth = MeasureParallelWidth(parallel);
+        const double rowHeight = 48;
         double endX = x + branchWidth;
 
         for (int i = 0; i < parallel.Branches.Count; i++)
