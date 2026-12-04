@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.Json;
 using LadderLogic.Core.Ast;
 
 namespace LadderLogic.Core.Execution;
@@ -28,7 +29,7 @@ public sealed class LadderExecutionContext
     /// <summary>Optional external tag resolver (e.g., S7/Modbus PLC tag reader). Falls back to <see cref="Memory"/>.</summary>
     public Func<string, object?>? TagResolver { get; set; }
 
-    /// <summary>Optional output callback invoked whenever a coil writes a state change.</summary>
+    /// <summary>Optional output callback invoked whenever a coil writes a new boolean state.</summary>
     public Action<LadderCoilNode, bool>? CoilWritten { get; set; }
 
     public bool GetBool(string tagName) =>
@@ -57,6 +58,14 @@ public sealed class LadderExecutionContext
         double d => Math.Abs(d) > 1e-9,
         float f => Math.Abs(f) > 1e-6f,
         string s => s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1",
+        JsonElement je => je.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Number => je.TryGetDouble(out var d) && Math.Abs(d) > 1e-9,
+            JsonValueKind.String => ToBool(je.GetString()),
+            _ => false
+        },
         _ => false
     };
 
@@ -74,12 +83,20 @@ public sealed class LadderExecutionContext
         double d => d,
         decimal m => (double)m,
         string s when double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed) => parsed,
+        JsonElement je => je.ValueKind switch
+        {
+            JsonValueKind.Number => je.TryGetDouble(out var d) ? d : 0.0,
+            JsonValueKind.True => 1.0,
+            JsonValueKind.False => 0.0,
+            JsonValueKind.String => ToDouble(je.GetString()),
+            _ => 0.0
+        },
         _ => 0.0
     };
 }
 
 /// <summary>
-/// Deterministic IEC 61131-3 PLC Ladder Logic scan-cycle execution engine.
+/// IEC 61131-3 PLC Ladder Logic scan-cycle execution engine.
 /// Evaluates rungs sequentially from left power rail (<c>true</c>) to right coils.
 /// </summary>
 public sealed class LadderExecutionEngine
@@ -91,9 +108,7 @@ public sealed class LadderExecutionEngine
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    /// <summary>
-    /// Executes one full deterministic PLC scan cycle across all rungs in <paramref name="program"/>.
-    /// </summary>
+    /// <summary>Executes one full PLC scan cycle across all rungs in <paramref name="program"/>.</summary>
     public void ExecuteScanCycle(LadderProgram program, LadderExecutionContext context)
     {
         ArgumentNullException.ThrowIfNull(program);
@@ -102,14 +117,23 @@ public sealed class LadderExecutionEngine
         foreach (var kv in program.InitialMemory)
         {
             if (!context.Memory.ContainsKey(kv.Key))
-                context.Memory[kv.Key] = kv.Value;
+                context.Memory[kv.Key] = UnwrapJsonValue(kv.Value);
         }
 
         foreach (var rung in program.Rungs)
-        {
             ExecuteSeries(rung.Nodes, powerIn: true, context);
-        }
     }
+
+    private static object UnwrapJsonValue(object value) => value is JsonElement je
+        ? je.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Number when je.TryGetDouble(out var d) => d,
+            JsonValueKind.String => je.GetString() ?? string.Empty,
+            _ => value
+        }
+        : value;
 
     private bool ExecuteSeries(List<LadderNode> nodes, bool powerIn, LadderExecutionContext ctx)
     {
@@ -191,7 +215,7 @@ public sealed class LadderExecutionEngine
                 break;
             case CoilType.Set:
                 if (powerIn) targetState = true;
-                coil.IsEnergized = powerIn || ctx.GetBool(coil.TagName);
+                coil.IsEnergized = powerIn || LadderExecutionContext.ToBool(ResolveTag(coil.TagName, ctx));
                 break;
             case CoilType.Reset:
                 if (powerIn) targetState = false;
@@ -201,8 +225,12 @@ public sealed class LadderExecutionEngine
 
         if (targetState.HasValue && !string.IsNullOrWhiteSpace(coil.TagName))
         {
+            bool hadPrev = ctx.Memory.TryGetValue(coil.TagName, out var prevRaw);
+            bool prevBool = hadPrev && LadderExecutionContext.ToBool(prevRaw);
             ctx.Memory[coil.TagName] = targetState.Value;
-            ctx.CoilWritten?.Invoke(coil, targetState.Value);
+
+            if (!hadPrev || prevBool != targetState.Value)
+                ctx.CoilWritten?.Invoke(coil, targetState.Value);
         }
 
         return powerIn;
@@ -225,7 +253,7 @@ public sealed class LadderExecutionEngine
     private bool EvaluateTon(LadderFunctionBlockNode fb, bool powerIn, LadderExecutionContext ctx)
     {
         var state = GetTimerState(fb, ctx);
-        double pt = ResolvePinDouble(fb, "PT", ctx);
+        double pt = Math.Max(0.0, ResolvePinDouble(fb, "PT", ctx));
         var now = _timeProvider.GetUtcNow();
 
         if (powerIn)
@@ -255,7 +283,7 @@ public sealed class LadderExecutionEngine
     private bool EvaluateTof(LadderFunctionBlockNode fb, bool powerIn, LadderExecutionContext ctx)
     {
         var state = GetTimerState(fb, ctx);
-        double pt = ResolvePinDouble(fb, "PT", ctx);
+        double pt = Math.Max(0.0, ResolvePinDouble(fb, "PT", ctx));
         var now = _timeProvider.GetUtcNow();
 
         if (powerIn)
@@ -271,7 +299,7 @@ public sealed class LadderExecutionEngine
             {
                 state.IsRunning = true;
                 state.StartTimeUtc = now;
-                state.OutputQ = true;
+                state.OutputQ = pt > 0;
             }
 
             if (state.IsRunning)
@@ -294,10 +322,10 @@ public sealed class LadderExecutionEngine
     private bool EvaluateTp(LadderFunctionBlockNode fb, bool powerIn, LadderExecutionContext ctx)
     {
         var state = GetTimerState(fb, ctx);
-        double pt = ResolvePinDouble(fb, "PT", ctx);
+        double pt = Math.Max(0.0, ResolvePinDouble(fb, "PT", ctx));
         var now = _timeProvider.GetUtcNow();
 
-        if (powerIn && !state.PreviousIn && !state.IsRunning)
+        if (powerIn && !state.PreviousIn && !state.IsRunning && pt > 0)
         {
             state.IsRunning = true;
             state.StartTimeUtc = now;
@@ -313,10 +341,10 @@ public sealed class LadderExecutionEngine
                 state.OutputQ = false;
             }
         }
-        else if (!powerIn)
-        {
+
+        // IEC 61131-3 TP: ET resets immediately to 0 as soon as pulse is not running and IN is false
+        if (!state.IsRunning && !powerIn)
             state.ElapsedSeconds = 0;
-        }
 
         state.PreviousIn = powerIn;
         fb.ElapsedSeconds = state.ElapsedSeconds;
@@ -328,7 +356,6 @@ public sealed class LadderExecutionEngine
     {
         string key = string.IsNullOrWhiteSpace(fb.InstanceName) ? fb.Id : fb.InstanceName;
         int pv = (int)Math.Round(ResolvePinDouble(fb, "PV", ctx));
-        // IEC 61131-3: CTU uses R (Reset to 0); CTD uses LD (Load PV), with fallback to R if configured
         bool resetOrLoad = isUp
             ? ResolvePinBool(fb, "R", ctx)
             : (fb.GetPin("LD") is not null ? ResolvePinBool(fb, "LD", ctx) : ResolvePinBool(fb, "R", ctx));
@@ -338,11 +365,13 @@ public sealed class LadderExecutionEngine
 
         if (resetOrLoad)
         {
-            cv = isUp ? 0 : pv;
+            cv = isUp ? 0 : Math.Max(0, pv);
         }
         else if (powerIn && !prevIn)
         {
-            cv = isUp ? cv + 1 : Math.Max(0, cv - 1);
+            cv = isUp
+                ? (cv < int.MaxValue ? cv + 1 : int.MaxValue)
+                : Math.Max(0, cv - 1);
         }
 
         ctx.CounterStates[key] = cv;

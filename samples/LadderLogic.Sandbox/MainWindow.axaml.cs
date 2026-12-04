@@ -35,7 +35,7 @@ public partial class MainWindow : Window
         Diagram.InvalidateVisual();
 
         TxtLiveState.Text =
-            $"Motor={(_context.GetBool("Q0.0_Motor") ? "ON" : "OFF")} | Alarm={(_context.GetBool("Q0.1_Ready") ? "ON" : "OFF")} | Count={_context.GetDouble("MW10_Count"):0}";
+            $"Motor={(_context.GetBool("Q0.0_Motor") ? "ON" : "OFF")} | Ready={(_context.GetBool("Q0.1_Ready") ? "ON" : "OFF")} | BatchFull={(_context.GetBool("Q0.2_BatchFull") ? "ON" : "OFF")} | Count={_context.GetDouble("MW10_Count"):0}";
     }
 
     private static LadderProgram CreateSampleProgram() => new()

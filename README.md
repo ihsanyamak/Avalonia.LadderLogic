@@ -5,7 +5,7 @@
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4.svg)](https://dotnet.microsoft.com/)
 [![Avalonia 11](https://img.shields.io/badge/Avalonia-11-8B44AC.svg)](https://avaloniaui.net/)
 
-An **IEC 61131-3** deterministic **PLC Ladder Logic (LD)** AST, polymorphic JSON serializer, scan-cycle execution engine, and **Avalonia 11** live power-flow diagram renderer in pure C#.
+An **IEC 61131-3** **PLC Ladder Logic (LD)** AST, polymorphic JSON serializer, scan-cycle execution engine, and **Avalonia 11** live power-flow diagram viewer in C#.
 
 ---
 
@@ -22,7 +22,7 @@ An **IEC 61131-3** deterministic **PLC Ladder Logic (LD)** AST, polymorphic JSON
 - **Live Avalonia Diagram Control (`LadderLogic.Avalonia`)**
   - Native `DrawingContext` renderer with 24V power rails, real-time green energized power-flow tracing, timer `ET` and counter `CV` overlays.
 - **Interactive Sandbox (`samples/LadderLogic.Sandbox`)**
-  - 20 Hz desktop simulator featuring Motor Start/Stop seal-in latch, TON delay timer, and CTU batch counter.
+  - Desktop sandbox (50 ms UI timer) featuring Motor Start/Stop seal-in latch, TON delay timer, and CTU batch counter inside a scrollable diagram view.
 
 ---
 

@@ -102,7 +102,7 @@ public sealed class LadderPin
 public sealed class LadderFunctionBlockNode : LadderNode
 {
     public FunctionBlockType BlockType { get; set; } = FunctionBlockType.TON;
-    public string InstanceName { get; set; } = "FB1";
+    public string InstanceName { get; set; } = string.Empty;
     public string Operator { get; set; } = ">=";
     public List<LadderPin> Pins { get; set; } = [];
 
@@ -168,6 +168,16 @@ public sealed class LadderProgram
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
-    public static LadderProgram? FromJson(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<LadderProgram>(json, JsonOptions);
+    public static LadderProgram? FromJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        var program = JsonSerializer.Deserialize<LadderProgram>(json, JsonOptions);
+        if (program is not null)
+        {
+            program.InitialMemory = new Dictionary<string, object>(
+                program.InitialMemory,
+                StringComparer.OrdinalIgnoreCase);
+        }
+        return program;
+    }
 }

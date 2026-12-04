@@ -2,13 +2,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Core", "src\LadderLogic.Core\LadderLogic.Core.csproj", "{3A000001-0001-4000-8000-000000000001}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Core", "src\LadderLogic.Core\LadderLogic.Core.csproj", "{E85039D2-44D4-498A-9E28-1742F1160433}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Avalonia", "src\LadderLogic.Avalonia\LadderLogic.Avalonia.csproj", "{3A000001-0002-4000-8000-000000000002}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Avalonia", "src\LadderLogic.Avalonia\LadderLogic.Avalonia.csproj", "{6D709C3F-DA2A-4D3C-9E13-B7A21A552203}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Sandbox", "samples\LadderLogic.Sandbox\LadderLogic.Sandbox.csproj", "{3A000001-0003-4000-8000-000000000003}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Sandbox", "samples\LadderLogic.Sandbox\LadderLogic.Sandbox.csproj", "{568D2770-93C6-4D15-B001-D188F673920A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Tests", "tests\LadderLogic.Tests\LadderLogic.Tests.csproj", "{3A000001-0004-4000-8000-000000000004}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LadderLogic.Tests", "tests\LadderLogic.Tests\LadderLogic.Tests.csproj", "{90C8D592-2A2C-4358-B29E-97BBFF2E1717}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -16,21 +16,21 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{3A000001-0001-4000-8000-000000000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{3A000001-0001-4000-8000-000000000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{3A000001-0001-4000-8000-000000000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{3A000001-0001-4000-8000-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
-		{3A000001-0002-4000-8000-000000000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{3A000001-0002-4000-8000-000000000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{3A000001-0002-4000-8000-000000000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{3A000001-0002-4000-8000-000000000002}.Release|Any CPU.Build.0 = Release|Any CPU
-		{3A000001-0003-4000-8000-000000000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{3A000001-0003-4000-8000-000000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{3A000001-0003-4000-8000-000000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{3A000001-0003-4000-8000-000000000003}.Release|Any CPU.Build.0 = Release|Any CPU
-		{3A000001-0004-4000-8000-000000000004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{3A000001-0004-4000-8000-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{3A000001-0004-4000-8000-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{3A000001-0004-4000-8000-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E85039D2-44D4-498A-9E28-1742F1160433}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E85039D2-44D4-498A-9E28-1742F1160433}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E85039D2-44D4-498A-9E28-1742F1160433}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E85039D2-44D4-498A-9E28-1742F1160433}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D709C3F-DA2A-4D3C-9E13-B7A21A552203}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D709C3F-DA2A-4D3C-9E13-B7A21A552203}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D709C3F-DA2A-4D3C-9E13-B7A21A552203}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D709C3F-DA2A-4D3C-9E13-B7A21A552203}.Release|Any CPU.Build.0 = Release|Any CPU
+		{568D2770-93C6-4D15-B001-D188F673920A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{568D2770-93C6-4D15-B001-D188F673920A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{568D2770-93C6-4D15-B001-D188F673920A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{568D2770-93C6-4D15-B001-D188F673920A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{90C8D592-2A2C-4358-B29E-97BBFF2E1717}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{90C8D592-2A2C-4358-B29E-97BBFF2E1717}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{90C8D592-2A2C-4358-B29E-97BBFF2E1717}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{90C8D592-2A2C-4358-B29E-97BBFF2E1717}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

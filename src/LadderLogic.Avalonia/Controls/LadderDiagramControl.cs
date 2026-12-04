@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -9,8 +10,8 @@ namespace LadderLogic.Avalonia.Controls;
 
 /// <summary>
 /// Native Avalonia control that renders an IEC 61131-3 <see cref="LadderProgram"/>
-/// with left/right power rails, live energized power-flow coloring, parallel OR branches,
-/// contacts, function blocks (TON/TOF/TP/CTU/CMP), and output coils.
+/// with left/right power rails, live power-flow coloring, parallel OR branches,
+/// contacts, function blocks (TON/TOF/TP/CTU/CTD/CMP/Math), and output coils.
 /// </summary>
 public sealed class LadderDiagramControl : Control
 {
@@ -23,39 +24,62 @@ public sealed class LadderDiagramControl : Control
         set => SetValue(ProgramProperty, value);
     }
 
+    private const double BranchRowHeight = 68;
+    private static readonly IBrush CanvasBg = new SolidColorBrush(Color.Parse("#0B1120"));
     private static readonly Pen RailPen = new(Brushes.DeepSkyBlue, 3);
     private static readonly Pen WireInactivePen = new(new SolidColorBrush(Color.Parse("#475569")), 2);
     private static readonly Pen WireActivePen = new(new SolidColorBrush(Color.Parse("#22C55E")), 3);
     private static readonly IBrush CardBg = new SolidColorBrush(Color.Parse("#1E293B"));
+    private static readonly IBrush EnergizedCoilFill = new SolidColorBrush(Color.Parse("#14532D"));
     private static readonly IBrush TextBrush = new SolidColorBrush(Color.Parse("#F1F5F9"));
     private static readonly IBrush MutedBrush = new SolidColorBrush(Color.Parse("#94A3B8"));
     private static readonly Typeface MonoFont = new("Consolas, Courier New, monospace");
 
     static LadderDiagramControl()
     {
+        AffectsMeasure<LadderDiagramControl>(ProgramProperty);
         AffectsRender<LadderDiagramControl>(ProgramProperty);
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var program = Program;
+        if (program is null || program.Rungs.Count == 0)
+            return new Size(640, 240);
+
+        double maxWidth = 680;
+        double totalHeight = 40;
+        foreach (var rung in program.Rungs)
+        {
+            double rungW = 96 + MeasureRungWidth(rung);
+            if (rungW > maxWidth) maxWidth = rungW;
+            totalHeight += MeasureRungHeight(rung);
+        }
+
+        double w = double.IsFinite(availableSize.Width) ? Math.Max(maxWidth, availableSize.Width) : maxWidth;
+        double h = double.IsFinite(availableSize.Height) ? Math.Max(totalHeight, availableSize.Height) : totalHeight;
+        return new Size(w, h);
     }
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        context.FillRectangle(new SolidColorBrush(Color.Parse("#0B1120")), new Rect(Bounds.Size));
+        context.FillRectangle(CanvasBg, new Rect(Bounds.Size));
 
         var program = Program;
         if (program is null || program.Rungs.Count == 0)
             return;
 
         double leftRailX = 28;
-        double rightRailX = Math.Max(640, Bounds.Width - 28);
+        double maxContentWidth = program.Rungs.Max(MeasureRungWidth);
+        double rightRailX = Math.Max(Math.Max(640, Bounds.Width - 28), leftRailX + maxContentWidth + 44);
         double y = 32;
 
-        // Precompute total height dynamically based on branch depth per rung
         double totalHeight = 24;
         foreach (var rung in program.Rungs)
             totalHeight += MeasureRungHeight(rung);
         totalHeight = Math.Max(Bounds.Height - 24, totalHeight);
 
-        // Vertical power rails
         context.DrawLine(RailPen, new Point(leftRailX, 16), new Point(leftRailX, totalHeight));
         context.DrawLine(WireInactivePen, new Point(rightRailX, 16), new Point(rightRailX, totalHeight));
 
@@ -67,21 +91,23 @@ public sealed class LadderDiagramControl : Control
             double rungY = y + 36;
             bool lastPower = true;
 
-            foreach (var node in rung.Nodes)
+            for (int idx = 0; idx < rung.Nodes.Count; idx++)
             {
-                if (node is LadderCoilNode coil)
+                var node = rung.Nodes[idx];
+                bool isFinalNode = idx == rung.Nodes.Count - 1;
+
+                if (node is LadderCoilNode coil && isFinalNode)
                 {
-                    double coilX = Math.Max(x + 24, rightRailX - 110);
+                    double coilX = Math.Max(x + 24, rightRailX - 104);
                     context.DrawLine(WirePen(coil.HasPowerIn), new Point(x, rungY), new Point(coilX, rungY));
-                    DrawCoil(context, coil, coilX, rungY);
-                    context.DrawLine(WirePen(coil.HasPowerOut), new Point(coilX + 80, rungY), new Point(Math.Max(rightRailX, coilX + 96), rungY));
+                    double afterCoilX = DrawCoil(context, coil, coilX, rungY);
+                    context.DrawLine(WireInactivePen, new Point(afterCoilX, rungY), new Point(rightRailX, rungY));
                     x = rightRailX;
-                    lastPower = coil.HasPowerOut;
+                    lastPower = false;
                 }
                 else
                 {
-                    double nextX = DrawNode(context, node, x, rungY);
-                    x = nextX;
+                    x = DrawNode(context, node, x, rungY);
                     lastPower = node.HasPowerOut;
                 }
             }
@@ -91,6 +117,14 @@ public sealed class LadderDiagramControl : Control
 
             y += MeasureRungHeight(rung);
         }
+    }
+
+    private static double MeasureRungWidth(LadderRung rung)
+    {
+        double w = 0;
+        foreach (var n in rung.Nodes)
+            w += MeasureNodeWidth(n);
+        return w;
     }
 
     private static double MeasureNodeWidth(LadderNode node) => node switch
@@ -115,31 +149,51 @@ public sealed class LadderDiagramControl : Control
         return maxBranchWidth + 32;
     }
 
-    private static double MeasureRungHeight(LadderRung rung)
+    private static double MeasureNodeHeight(LadderNode node) => node switch
     {
-        int maxBranches = 1;
-        foreach (var node in rung.Nodes)
-        {
-            if (node is LadderParallelBranchNode p && p.Branches.Count > maxBranches)
-                maxBranches = p.Branches.Count;
-        }
-        return 82 + (maxBranches * 48);
+        LadderParallelBranchNode p => MeasureParallelHeight(p),
+        _ => BranchRowHeight
+    };
+
+    private static double MeasureParallelHeight(LadderParallelBranchNode parallel)
+    {
+        if (parallel.Branches.Count == 0) return BranchRowHeight;
+        double sum = 0;
+        foreach (var b in parallel.Branches)
+            sum += MeasureBranchHeight(b);
+        return sum;
     }
 
-    private double DrawNode(DrawingContext ctx, LadderNode node, double x, double y)
+    private static double MeasureBranchHeight(LadderBranch branch)
     {
-        switch (node)
+        double maxH = BranchRowHeight;
+        foreach (var n in branch.Nodes)
         {
-            case LadderContactNode contact:
-                return DrawContact(ctx, contact, x, y);
-            case LadderFunctionBlockNode fb:
-                return DrawFunctionBlock(ctx, fb, x, y);
-            case LadderParallelBranchNode parallel:
-                return DrawParallel(ctx, parallel, x, y);
-            default:
-                return x + 40;
+            double h = MeasureNodeHeight(n);
+            if (h > maxH) maxH = h;
         }
+        return maxH;
     }
+
+    private static double MeasureRungHeight(LadderRung rung)
+    {
+        double maxContentH = BranchRowHeight;
+        foreach (var node in rung.Nodes)
+        {
+            double h = MeasureNodeHeight(node);
+            if (h > maxContentH) maxContentH = h;
+        }
+        return 56 + maxContentH;
+    }
+
+    private double DrawNode(DrawingContext ctx, LadderNode node, double x, double y) => node switch
+    {
+        LadderContactNode contact => DrawContact(ctx, contact, x, y),
+        LadderFunctionBlockNode fb => DrawFunctionBlock(ctx, fb, x, y),
+        LadderParallelBranchNode parallel => DrawParallel(ctx, parallel, x, y),
+        LadderCoilNode coil => DrawCoil(ctx, coil, x, y),
+        _ => x + 40
+    };
 
     private double DrawContact(DrawingContext ctx, LadderContactNode c, double x, double y)
     {
@@ -166,24 +220,29 @@ public sealed class LadderDiagramControl : Control
     private double DrawParallel(DrawingContext ctx, LadderParallelBranchNode parallel, double x, double y)
     {
         double branchWidth = MeasureParallelWidth(parallel);
-        const double rowHeight = 48;
         double endX = x + branchWidth;
+        double currentY = y;
+        double prevY = y;
 
         for (int i = 0; i < parallel.Branches.Count; i++)
         {
-            double by = y + i * rowHeight;
             var branch = parallel.Branches[i];
             if (i > 0)
             {
-                ctx.DrawLine(WirePen(parallel.HasPowerIn), new Point(x + 12, y), new Point(x + 12, by));
-                ctx.DrawLine(WirePen(branch.HasPowerOut), new Point(endX - 12, y), new Point(endX - 12, by));
+                // Draw vertical rail segments incrementally per branch row so lower inactive branches never overwrite upper active green rails
+                ctx.DrawLine(WirePen(parallel.HasPowerIn), new Point(x + 12, prevY), new Point(x + 12, currentY));
+                bool rightSegmentActive = parallel.Branches.Skip(i).Any(b => b.HasPowerOut);
+                ctx.DrawLine(WirePen(rightSegmentActive), new Point(endX - 12, prevY), new Point(endX - 12, currentY));
             }
 
             double bx = x + 12;
             foreach (var n in branch.Nodes)
-                bx = DrawNode(ctx, n, bx, by);
+                bx = DrawNode(ctx, n, bx, currentY);
             if (bx < endX - 12)
-                ctx.DrawLine(WirePen(branch.HasPowerOut), new Point(bx, by), new Point(endX - 12, by));
+                ctx.DrawLine(WirePen(branch.HasPowerOut), new Point(bx, currentY), new Point(endX - 12, currentY));
+
+            prevY = currentY;
+            currentY += MeasureBranchHeight(branch);
         }
 
         ctx.DrawLine(WirePen(parallel.HasPowerIn), new Point(x, y), new Point(x + 12, y));
@@ -199,24 +258,30 @@ public sealed class LadderDiagramControl : Control
 
         var rect = new Rect(x + 16, y - boxH / 2, boxW, boxH);
         ctx.DrawRectangle(CardBg, WirePen(fb.HasPowerOut), rect, 6, 6);
-        DrawText(ctx, $"{fb.BlockType} ({fb.InstanceName})", rect.X + 8, rect.Y + 6, 11, TextBrush);
 
-        string liveLine = fb.BlockType is FunctionBlockType.TON or FunctionBlockType.TOF or FunctionBlockType.TP
-            ? $"ET: {fb.ElapsedSeconds:F1}s"
-            : fb.BlockType is FunctionBlockType.CTU or FunctionBlockType.CTD
-                ? $"CV: {fb.CurrentCount}"
-                : $"OP: {fb.Operator}";
+        string label = string.IsNullOrWhiteSpace(fb.InstanceName)
+            ? fb.BlockType.ToString()
+            : $"{fb.BlockType} ({fb.InstanceName})";
+        DrawText(ctx, label, rect.X + 8, rect.Y + 6, 11, TextBrush);
+
+        string liveLine = fb.BlockType switch
+        {
+            FunctionBlockType.TON or FunctionBlockType.TOF or FunctionBlockType.TP => $"ET: {fb.ElapsedSeconds:F1}s",
+            FunctionBlockType.CTU or FunctionBlockType.CTD => $"CV: {fb.CurrentCount}",
+            FunctionBlockType.CMP => $"OP: {fb.Operator}",
+            _ => $"OUT: {fb.EvaluatedNumericResult:0.##}"
+        };
         DrawText(ctx, liveLine, rect.X + 8, rect.Y + 26, 11, MutedBrush);
 
         ctx.DrawLine(WirePen(fb.HasPowerOut), new Point(rect.Right, y), new Point(rect.Right + 16, y));
         return rect.Right + 16;
     }
 
-    private static void DrawCoil(DrawingContext ctx, LadderCoilNode coil, double x, double y)
+    private static double DrawCoil(DrawingContext ctx, LadderCoilNode coil, double x, double y)
     {
         var pen = WirePen(coil.IsEnergized);
         ctx.DrawLine(WirePen(coil.HasPowerIn), new Point(x, y), new Point(x + 22, y));
-        ctx.DrawEllipse(coil.IsEnergized ? new SolidColorBrush(Color.Parse("#14532D")) : CardBg, pen, new Point(x + 40, y), 18, 16);
+        ctx.DrawEllipse(coil.IsEnergized ? EnergizedCoilFill : CardBg, pen, new Point(x + 40, y), 18, 16);
 
         string symbol = coil.CoilType switch
         {
@@ -228,8 +293,9 @@ public sealed class LadderDiagramControl : Control
         if (symbol != " ")
             DrawText(ctx, symbol, x + 36, y - 8, 13, TextBrush);
 
-        ctx.DrawLine(pen, new Point(x + 58, y), new Point(x + 80, y));
+        ctx.DrawLine(WireInactivePen, new Point(x + 58, y), new Point(x + 80, y));
         DrawText(ctx, coil.TagName, x + 8, y - 34, 11, TextBrush);
+        return x + 80;
     }
 
     private static Pen WirePen(bool active) => active ? WireActivePen : WireInactivePen;
