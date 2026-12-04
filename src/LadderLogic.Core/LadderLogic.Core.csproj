@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>LadderLogic.Core</RootNamespace>
+    <Description>Zero-dependency IEC 61131-3 deterministic PLC Ladder Logic AST, JSON serializer, and scan-cycle execution engine for .NET.</Description>
+  </PropertyGroup>
+</Project>

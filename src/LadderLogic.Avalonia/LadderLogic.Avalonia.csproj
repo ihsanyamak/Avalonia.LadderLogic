@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>LadderLogic.Avalonia</RootNamespace>
+    <Description>Avalonia 11 visual IEC 61131-3 PLC Ladder Diagram control with live energized power-flow rendering.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.19" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LadderLogic.Core\LadderLogic.Core.csproj" />
+  </ItemGroup>
+</Project>

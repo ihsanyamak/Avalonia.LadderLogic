@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ladder="clr-namespace:LadderLogic.Avalonia.Controls;assembly=LadderLogic.Avalonia"
+        x:Class="LadderLogic.Sandbox.MainWindow"
+        Title="Avalonia.LadderLogic — Live IEC 61131-3 PLC Sandbox"
+        Width="920" Height="560"
+        WindowStartupLocation="CenterScreen"
+        Background="#0B1120">
+
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,12">
+            <ToggleButton x:Name="BtnStart" Content="I0.0 Start_PB" />
+            <ToggleButton x:Name="BtnStop" Content="I0.1 Stop_NC" />
+            <ToggleButton x:Name="BtnSensor" Content="I0.2 Part_Sensor" />
+            <ToggleButton x:Name="BtnReset" Content="I0.3 Reset_Cnt" />
+            <TextBlock x:Name="TxtLiveState" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#38BDF8" FontFamily="Consolas,monospace" />
+        </StackPanel>
+
+        <Border Grid.Row="1" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+            <ladder:LadderDiagramControl x:Name="Diagram" />
+        </Border>
+
+        <TextBlock Grid.Row="2" Margin="0,10,0,0" Foreground="#94A3B8" FontSize="12"
+                   Text="20 Hz deterministic PLC scan cycle — Toggle inputs above to observe live green power flow, seal-in latch, TON delay, and CTU batch counter." />
+    </Grid>
+</Window>
